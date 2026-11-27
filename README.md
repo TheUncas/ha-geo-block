@@ -2,7 +2,7 @@
 
 # Geo Block for Home Assistant
 
-Choose which countries can reach your Home Assistant login. Geo Block turns a local IP-to-country database into rules for the NGINX proxy serving your DuckDNS hostname. The same rules cover dashboards, API requests, webhooks, and WebSocket connections.
+Choose which countries can reach Home Assistant. Geo Block can host the HTTPS proxy for your DuckDNS hostname or generate rules for your existing NGINX. The same rules cover dashboard traffic, API requests, webhooks, and WebSocket connections.
 
 [![Add Geo Block to your Home Assistant app store](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTheUncas%2Fha-geo-block)
 
@@ -26,13 +26,25 @@ allowed_countries: ["FR"]
 blocked_countries: ["US", "DE"]
 ```
 
-Start Geo Block to generate the rules. When either list or connection logging is active, it downloads the **DB-IP Country Lite CSV** if needed. Later starts use the saved copy offline. Follow the guide to load the rules into your DuckDNS hostname’s **NGINX Home Assistant SSL proxy** and test from your phone. [Set up the proxy](custom_components/geo_block/DOCS.md)
+If you use DuckDNS and want one app to enforce these rules, choose **built_in**, enter your hostname, assign an HTTPS port and follow the one-time Home Assistant and router steps. Geo Block reads your certificate from the SSL folder and discovers Core's port and protocol. When either country list or connection logging is active, it downloads the **DB-IP Country Lite CSV** if needed and reuses it offline. [Set up the built-in proxy](custom_components/geo_block/DOCS.md#use-the-built-in-proxy)
 
-To see who connects, enable **Log connections**, start Geo Block, and restart NGINX. Open **NGINX Home Assistant SSL proxy → Log** for the client IP, country, decision, and HTTP status of each completed request. [Read the connection log](custom_components/geo_block/DOCS.md#see-who-connected)
+Already using NGINX with Geo Block? **external** remains the default. Generate the rules and reload your proxy as before. [Use an existing proxy](custom_components/geo_block/DOCS.md#activate-at-your-duckdns-proxy)
+
+To see who connects, enable **Log connections** and apply the change. In built-in mode, **Geo Block → Log** shows the client IP, country, decision and status of each completed request. [Read the connection log](custom_components/geo_block/DOCS.md#see-who-connected)
 
 The country data comes from [DB-IP](https://db-ip.com) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Using Home Assistant Container without an app store? The manual Core integration is also available. [Manual installation](INSTALL.md)
+
+## Run the operational tests
+
+From this repository, use Docker, Python 3.11+ and OpenSSL. The commands below build a Chromium test client and run two independent checks. Each run starts fresh HTTP and HTTPS Home Assistant Core instances on an isolated Docker network, creates test credentials and signs in to the dashboard. The tests use synthetic country ranges and certificates. They publish no host ports.
+
+```shell
+docker build -f tests/browser.Dockerfile -t geo-block-test-browser tests
+python tests/live_core.py --browser-image geo-block-test-browser
+python tests/live_core.py --browser-image geo-block-test-browser
+```
 
 ## Coffee for the gatekeeper ☕
 

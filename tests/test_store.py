@@ -41,7 +41,16 @@ class StoreTest(unittest.IsolatedAsyncioTestCase):
         validate = AppOptions(runtime, app["schema"], app["name"], slug, resolve_secrets=False)
         self.assertEqual(validate(app["options"]), {
             "allowed_countries": [], "blocked_countries": [], "log_connections": False,
+            "proxy_mode": "external", "domain": "", "core_port": 0, "use_ssl_backend": True,
+            "certfile": "fullchain.pem", "keyfile": "privkey.pem",
         })
+        self.assertIsNone(app["ports"]["443/tcp"])
+        self.assertFalse(app["supervisor_api_tcp"])
+        bundled = {**app["options"], "proxy_mode": "built_in", "domain": "ha.example.test"}
+        self.assertEqual(validate(bundled), bundled)
+        for invalid in ({"proxy_mode": "unknown"}, {"core_port": -1}, {"core_port": 65536}):
+            with self.assertRaises(vol.Invalid):
+                validate({**bundled, **invalid})
         countries = {"blocked_countries": ["US", "de"]}
         self.assertEqual(validate(countries), countries)
         logging_only = {"blocked_countries": [], "log_connections": True}

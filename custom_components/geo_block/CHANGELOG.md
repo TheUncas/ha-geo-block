@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+Choose **built_in** to serve your Home Assistant HTTPS site from Geo Block. It discovers Core's HTTP or HTTPS endpoint, loads your DuckDNS certificate, and applies your existing country rules to dashboard, API and WebSocket requests. The app reloads renewed certificates and can show country decisions in its own log. Choose an HTTPS host port and follow the one-time proxy trust and router setup in the Documentation tab. Existing installations keep **external** mode.
+
 ## 1.3.0
 
 Added **Allowed countries**. Fill it to accept only the listed countries and deny unmapped IPs. **Blocked countries** takes priority over any overlap. Leave the allowed list empty to keep block-list-only filtering.

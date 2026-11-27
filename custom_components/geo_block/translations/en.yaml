@@ -7,4 +7,24 @@ configuration:
     description: Always block these two-letter country codes, even if they are also in Allowed countries.
   log_connections:
     name: Log connections
-    description: Show the client IP, country, country-rule decision and HTTP status for each completed request in the NGINX app log.
+    description: Log the IP, country, decision and HTTP status for each completed request in the app running the proxy.
+  proxy_mode:
+    name: Proxy mode
+    description: Choose built_in to serve HTTPS here. Choose external to generate rules for an existing NGINX.
+  domain:
+    name: Public hostname
+    description: In built_in mode, enter the DNS name on your certificate, without a scheme, port or path.
+  certfile:
+    name: Certificate file
+    description: Path to the HTTPS certificate chain inside the Home Assistant SSL folder.
+  keyfile:
+    name: Private key file
+    description: Path to the matching certificate key inside the Home Assistant SSL folder.
+  core_port:
+    name: Home Assistant Core port
+    description: Leave at 0 to detect the port and HTTP or HTTPS automatically. Enter a port for manual setup.
+  use_ssl_backend:
+    name: Use HTTPS with a manual Core port
+    description: Enable when Core serves HTTPS on the port you entered. Automatic detection reads this setting from Supervisor.
+network:
+  443/tcp: HTTPS port for the built-in proxy. Assign an available host port when using built_in mode.

@@ -1,4 +1,4 @@
-"""Generate the proxy rules when the user starts the Home Assistant app."""
+"""Generate country rules and start the configured Home Assistant proxy mode."""
 
 import csv
 from datetime import UTC, datetime, timedelta
@@ -6,6 +6,7 @@ from http.client import HTTPException
 import json
 from pathlib import Path
 from shutil import copyfileobj
+from subprocess import CalledProcessError
 import sys
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
@@ -13,6 +14,7 @@ from urllib.request import Request, urlopen
 import zlib
 
 from policy import write_policy
+from proxy import start_proxy
 
 
 def download_database(target: Path) -> None:
@@ -59,6 +61,9 @@ def generate_rules(
 
 def main() -> None:
     options = json.loads(Path("/data/options.json").read_text(encoding="utf-8"))
+    mode = options.get("proxy_mode", "external")
+    if mode not in ("external", "built_in"):
+        sys.exit("proxy_mode must be external or built_in")
     countries = {code.upper() for code in options.get("blocked_countries", [])}
     allowed = {code.upper() for code in options.get("allowed_countries", [])}
     log_connections = options.get("log_connections", False)
@@ -72,6 +77,12 @@ def main() -> None:
     selected = ", ".join(sorted(countries)) or "none"
     if allowed:
         print("Only allowed countries: " + (", ".join(sorted(allowed - countries)) or "none (all are blocked)"))
+    if mode == "built_in":
+        print(f"Country rules ready. Blocked countries: {selected}.", flush=True)
+        try:
+            sys.exit(start_proxy(options))
+        except (OSError, ValueError, CalledProcessError) as err:
+            sys.exit(f"Could not start the built-in HTTPS proxy: {err}")
     print(f"Rules ready for NGINX. Blocked countries: {selected}. Restart the proxy to apply.")
     if log_connections:
         print("After restarting the proxy, see NGINX Home Assistant SSL proxy → Log for client IPs and countries.")

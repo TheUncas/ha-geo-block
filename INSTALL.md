@@ -1,6 +1,6 @@
 # Manual Core integration installation
 
-For Home Assistant OS, you can install **Geo Block** from the app store and manage your country lists in the app’s Configuration tab. Follow this page if you prefer the YAML custom integration. Choose one installation method, since both write the same NGINX files. [App installation guide](https://github.com/TheUncas/ha-geo-block/blob/v1.3.0/custom_components/geo_block/DOCS.md)
+For Home Assistant OS, install **Geo Block** from the app store to use its built-in HTTPS proxy. Follow this page if you prefer the YAML custom integration with your own NGINX. Choose one installation method, since both write the same NGINX files. [App installation guide](https://github.com/TheUncas/ha-geo-block/blob/main/custom_components/geo_block/DOCS.md)
 
 Allow only selected countries or block specific countries before requests reach Home Assistant. The integration prepares IP rules from a local database. The **NGINX Home Assistant SSL proxy** applies them to the whole Home Assistant HTTPS site on your DuckDNS hostname, including login, dashboards, webhooks, the REST API and WebSocket handshakes.
 

@@ -9,6 +9,7 @@ import gzip
 from http.client import HTTPConnection
 from pathlib import Path
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -116,8 +117,12 @@ http {{
                         if country is not None:
                             expected.append(f"geo_block ip={ip} country={country} decision={decision} status={status}")
                 finally:
-                    proxy.terminate()
-                    output, errors = proxy.communicate(timeout=5)
+                    proxy.send_signal(signal.SIGQUIT)
+                    try:
+                        output, errors = proxy.communicate(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proxy.kill()
+                        output, errors = proxy.communicate(timeout=5)
             self.assertNotIn("uninitialized", errors)
             entries = ["geo_block " + line.split("geo_block ", 1)[1]
                        for line in output.splitlines() if "geo_block " in line]
