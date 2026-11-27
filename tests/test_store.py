@@ -39,10 +39,18 @@ class StoreTest(unittest.IsolatedAsyncioTestCase):
         app = apps[slug]
         self.assertTrue((Path(app["location"]) / "Dockerfile").is_file())
         validate = AppOptions(runtime, app["schema"], app["name"], slug, resolve_secrets=False)
-        self.assertEqual(validate(app["options"]), {"blocked_countries": [], "log_connections": False})
+        self.assertEqual(validate(app["options"]), {
+            "allowed_countries": [], "blocked_countries": [], "log_connections": False,
+        })
         countries = {"blocked_countries": ["US", "de"]}
         self.assertEqual(validate(countries), countries)
         logging_only = {"blocked_countries": [], "log_connections": True}
         self.assertEqual(validate(logging_only), logging_only)
+        both = {"blocked_countries": ["US"], "allowed_countries": ["de", "US"]}
+        self.assertEqual(validate(both), both)
+        allow_only = {"allowed_countries": ["fr"]}
+        self.assertEqual(validate(allow_only), allow_only)
         with self.assertRaises(vol.Invalid):
             validate({"blocked_countries": ["USA"]})
+        with self.assertRaises(vol.Invalid):
+            validate({"blocked_countries": [], "allowed_countries": ["DEU"]})

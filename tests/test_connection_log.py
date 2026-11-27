@@ -23,6 +23,12 @@ from policy import write_policy
 @unittest.skipUnless(sys.platform == "linux" and shutil.which("nginx"), "Requires Linux NGINX")
 class ConnectionLogTest(unittest.TestCase):
     def test_country_decisions_on_proxy_stdout(self):
+        self.check_country_decisions(None)
+
+    def test_allow_only_decisions_on_proxy_stdout(self):
+        self.check_country_decisions({"US", "FR", "DE"})
+
+    def check_country_decisions(self, allowed_countries):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "logs").mkdir()
@@ -30,7 +36,8 @@ class ConnectionLogTest(unittest.TestCase):
             with gzip.open(database, "wt") as fixture:
                 fixture.write("127.0.0.1,127.0.0.1,US\n127.0.0.2,127.0.0.2,FR\n"
                               "127.0.0.4,127.0.0.4,ZZ\n::1,::1,DE\n")
-            write_policy(database, {"FR"}, root / "rules", log_connections=True)
+            write_policy(database, {"FR"}, root / "rules", log_connections=True,
+                         allowed_countries=allowed_countries)
 
             with socket.socket() as probe:
                 probe.bind(("127.0.0.1", 0))
@@ -85,11 +92,12 @@ http {{
                                 self.fail(proxy.communicate(timeout=5)[1])
                             time.sleep(0.05)
 
+                    unlisted_status, unlisted_decision = (403, "blocked") if allowed_countries else (204, "allowed")
                     cases = [
                         ("127.0.0.1", "home.test", "/private?token=private-query", 403, "US", "allowed"),
                         ("127.0.0.2", "home.test", "/", 403, "FR", "blocked"),
-                        ("127.0.0.3", "home.test", "/", 204, "unknown", "allowed"),
-                        ("127.0.0.4", "home.test", "/", 204, "ZZ", "allowed"),
+                        ("127.0.0.3", "home.test", "/", unlisted_status, "unknown", unlisted_decision),
+                        ("127.0.0.4", "home.test", "/", unlisted_status, "ZZ", unlisted_decision),
                         ("127.0.0.1", "home.test", "/api/websocket", 101, "US", "allowed"),
                         ("::1", "home.test", "/", 204, "DE", "allowed"),
                         ("127.0.0.2", "origin.test", "/", 204, None, None),

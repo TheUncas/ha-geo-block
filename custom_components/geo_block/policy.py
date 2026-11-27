@@ -18,46 +18,59 @@ access_log /dev/stdout geo_block_request if=$geo_block_loggable;
 """
 
 
-def write_policy(database: Path, countries: set[str], output_dir: Path, log_connections: bool = False) -> None:
+def write_policy(
+    database: Path, countries: set[str], output_dir: Path, log_connections: bool = False,
+    allowed_countries: set[str] | None = None,
+) -> None:
     """Publish complete includes, keeping the previous policy on bad input."""
+    configured = countries.union(allowed_countries or ())
+    # Both the compact IP table and the logging map use the same default and exceptions.
+    if allowed_countries:
+        exceptions = allowed_countries - countries
+        default_denied, exception_denied = "1", "0"
+    else:
+        exceptions = countries
+        default_denied, exception_denied = "0", "1"
     output_dir.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output_dir) as staging:
         rules = Path(staging, "http.conf")
         found: set[str] = set()
         with rules.open("w", encoding="ascii", newline="\n") as out:
-            if countries or log_connections:
+            if configured or log_connections:
                 out.write("# Country ranges derived from DB-IP (https://db-ip.com), "
                           "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n")
             if log_connections:
                 out.write("geo $geo_block_country {\n    default unknown;\n")
             else:
-                out.write("geo $geo_block_denied {\n    default 0;\n")
-            if countries or log_connections:
+                out.write(f"geo $geo_block_denied {{\n    default {default_denied};\n")
+            if configured or log_connections:
                 with gzip.open(database, "rt", encoding="utf-8", newline="") as source:
                     for line, row in enumerate(csv.reader(source), 1):
                         if len(row) != 3:
                             raise ValueError(f"Expected three CSV fields in {database}, line {line}")
                         first, last, country = row
-                        if not log_connections and country not in countries:
+                        if not log_connections and country not in configured:
                             continue
                         if not (len(country) == 2 and country.isascii() and country.isalpha() and country.isupper()):
                             raise ValueError(f"Invalid country code in {database}, line {line}")
                         start, end = ip_address(first), ip_address(last)
                         if start.version != end.version or start > end:
                             raise ValueError(f"Invalid IP range in {database}, line {line}")
-                        value = country if log_connections else "1"
+                        found.add(country)
+                        if not log_connections and country not in exceptions:
+                            continue
+                        value = country if log_connections else exception_denied
                         for network in summarize_address_range(start, end):
                             out.write(f"    {network} {value};\n")
-                        found.add(country)
             out.write("}\n")
-            if missing := countries - found:
+            if missing := configured - found:
                 raise ValueError(f"No IP ranges found for {', '.join(sorted(missing))} in {database}")
             if log_connections:
                 if not found:
                     raise ValueError(f"No country ranges in {database}")
-                out.write("map $geo_block_country $geo_block_denied {\n    default 0;\n")
-                for country in sorted(countries):
-                    out.write(f"    {country} 1;\n")
+                out.write(f"map $geo_block_country $geo_block_denied {{\n    default {default_denied};\n")
+                for country in sorted(exceptions):
+                    out.write(f"    {country} {exception_denied};\n")
                 out.write("}\n" + _CONNECTION_LOG)
         guard = Path(staging, "server.conf")
         marker = "set $geo_block_loggable 1;\n" if log_connections else ""

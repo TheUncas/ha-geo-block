@@ -36,6 +36,11 @@ class PolicyTest(unittest.TestCase):
         original = {file: file.read_bytes() for file in self.directory.iterdir()}
         with self.assertRaisesRegex(ValueError, "No IP ranges found for FR"):
             write_policy(self.database, {"US", "FR"}, self.directory)
+        for logging in (False, True):
+            with self.subTest(logging=logging), self.assertRaisesRegex(ValueError, "FR"):
+                write_policy(self.database, {"US"}, self.directory, log_connections=logging,
+                             allowed_countries={"FR"})
+            self.assertEqual(original, {p: p.read_bytes() for p in self.directory.iterdir()})
         for data in [
             b"not gzip",
             gzip.compress(b"192.0.2.0,192.0.2.255,US\ninvalid row\n"),

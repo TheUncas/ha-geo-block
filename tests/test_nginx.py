@@ -24,6 +24,15 @@ NGINX = os.environ.get("NGINX_BIN") or shutil.which("nginx")
 @unittest.skipUnless(NGINX, "Set NGINX_BIN or install nginx to run the live proxy test")
 class NginxTest(unittest.TestCase):
     def test_country_filter_at_proxy(self):
+        self.check_country_filter_at_proxy(None)
+
+    def test_only_allowed_countries_at_proxy(self):
+        self.check_country_filter_at_proxy({"US", "FR"})
+
+    def test_all_allowed_countries_are_also_blocked(self):
+        self.check_country_filter_at_proxy({"FR"})
+
+    def check_country_filter_at_proxy(self, allowed_countries):
         forwarded = []
 
         class Upstream(BaseHTTPRequestHandler):
@@ -55,14 +64,18 @@ class NginxTest(unittest.TestCase):
             (root / "temp").mkdir()
             database = root / "fixture.csv.gz"
             with gzip.open(database, "wt", encoding="ascii") as csv:
-                csv.write("127.0.0.1,127.0.0.1,US\n127.0.0.2,127.0.0.2,FR\n::1,::1,FR\n")
-            write_policy(database, {"FR"}, root / "rules")
+                csv.write("127.0.0.1,127.0.0.1,US\n127.0.0.2,127.0.0.2,FR\n"
+                          "127.0.0.3,127.0.0.3,DE\n::1,::1,FR\n")
+            write_policy(database, {"FR"}, root / "rules", allowed_countries=allowed_countries)
             with socket.socket() as listener:
                 listener.bind(("127.0.0.1", 0))
                 port = listener.getsockname()[1]
             clients = [
                 ("127.0.0.1", port, "127.0.0.2", "127.0.0.1", True),
-                ("127.0.0.1", port, "127.0.0.1", "127.0.0.2", False),
+                ("127.0.0.1", port, "127.0.0.1", "127.0.0.2",
+                 allowed_countries is not None and "US" not in allowed_countries),
+                ("127.0.0.1", port, "127.0.0.3", "127.0.0.1", bool(allowed_countries)),
+                ("127.0.0.1", port, "127.0.0.4", "127.0.0.1", bool(allowed_countries)),
             ]
             ipv6_listen = ""
             if socket.has_ipv6:

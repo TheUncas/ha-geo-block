@@ -32,11 +32,14 @@ def download_database(target: Path) -> None:
                 raise
 
 
-def generate_rules(share: Path, countries: set[str], log_connections: bool = False) -> None:
+def generate_rules(
+    share: Path, countries: set[str], log_connections: bool = False,
+    allowed_countries: set[str] | None = None,
+) -> None:
     database = share / "dbip-country-lite.csv.gz"
     rules = share / "geo_block"
-    if database.exists() or (not countries and not log_connections):
-        write_policy(database, countries, rules, log_connections)
+    if database.exists() or not (countries or allowed_countries or log_connections):
+        write_policy(database, countries, rules, log_connections, allowed_countries)
         return
 
     with TemporaryDirectory(dir=share) as temporary:
@@ -44,9 +47,9 @@ def generate_rules(share: Path, countries: set[str], log_connections: bool = Fal
         archive = staging / database.name
         download_database(archive)
         # Read through the gzip trailer and build both rules before publishing anything.
-        write_policy(archive, countries, staging, log_connections)
+        write_policy(archive, countries, staging, log_connections, allowed_countries)
         if database.exists():  # A manual copy arrived while the download was running.
-            write_policy(database, countries, rules, log_connections)
+            write_policy(database, countries, rules, log_connections, allowed_countries)
             return
         rules.mkdir(exist_ok=True)
         archive.replace(database)
@@ -56,16 +59,19 @@ def generate_rules(share: Path, countries: set[str], log_connections: bool = Fal
 
 def main() -> None:
     options = json.loads(Path("/data/options.json").read_text(encoding="utf-8"))
-    countries = {code.upper() for code in options["blocked_countries"]}
+    countries = {code.upper() for code in options.get("blocked_countries", [])}
+    allowed = {code.upper() for code in options.get("allowed_countries", [])}
     log_connections = options.get("log_connections", False)
     try:
-        generate_rules(Path("/share"), countries, log_connections)
+        generate_rules(Path("/share"), countries, log_connections, allowed)
     except (OSError, ValueError, EOFError, HTTPException, csv.Error, zlib.error) as err:
         sys.exit(f"Could not generate country rules: {err}\n"
                  "For offline setup, save the DB-IP Country Lite CSV gzip at "
                  "/share/dbip-country-lite.csv.gz and start Geo Block again. "
                  "https://db-ip.com/db/download/ip-to-country-lite")
     selected = ", ".join(sorted(countries)) or "none"
+    if allowed:
+        print("Only allowed countries: " + (", ".join(sorted(allowed - countries)) or "none (all are blocked)"))
     print(f"Rules ready for NGINX. Blocked countries: {selected}. Restart the proxy to apply.")
     if log_connections:
         print("After restarting the proxy, see NGINX Home Assistant SSL proxy → Log for client IPs and countries.")

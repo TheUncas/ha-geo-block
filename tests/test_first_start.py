@@ -47,6 +47,17 @@ class FirstStartTest(unittest.TestCase):
             run.generate_rules(self.share, {"FR"})
         self.assertEqual(self.cache.read_bytes(), self.archive)
 
+    def test_allow_only_downloads_once_and_clearing_restores_default(self):
+        with patch("run.urlopen", return_value=BytesIO(self.archive)) as fetch:
+            run.generate_rules(self.share, set(), allowed_countries={"FR"})
+            fetch.assert_called_once()
+            self.assertEqual(self.cache.read_bytes(), self.archive)
+            self.assertIn("192.0.2.0/24", self.rules.read_text())
+            self.assertIn("2001:db8::/126", self.rules.read_text())
+            run.generate_rules(self.share, set(), allowed_countries=set())
+            fetch.assert_called_once()
+        self.assertEqual(self.rules.read_text(), "geo $geo_block_denied {\n    default 0;\n}\n")
+
     def test_logging_with_no_blocked_countries_loads_country_data(self):
         with patch("run.urlopen", return_value=BytesIO(self.archive)) as fetch:
             run.generate_rules(self.share, set(), log_connections=True)
