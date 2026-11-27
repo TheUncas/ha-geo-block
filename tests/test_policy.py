@@ -24,6 +24,7 @@ class PolicyTest(unittest.TestCase):
     def test_inclusive_ranges_and_both_families(self):
         write_policy(self.database, {"US"}, self.directory)
         self.assertEqual((self.directory / "http.conf").read_text().splitlines(), [
+            "# Country ranges derived from DB-IP (https://db-ip.com), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).",
             "geo $geo_block_denied {", "    default 0;",
             "    192.0.2.1/32 1;", "    192.0.2.2/31 1;",
             "    192.0.2.4/31 1;", "    192.0.2.6/32 1;",

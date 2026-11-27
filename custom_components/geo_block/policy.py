@@ -14,6 +14,9 @@ def write_policy(database: Path, countries: set[str], output_dir: Path) -> None:
         rules = Path(staging, "http.conf")
         found: set[str] = set()
         with rules.open("w", encoding="ascii", newline="\n") as out:
+            if countries:
+                out.write("# Country ranges derived from DB-IP (https://db-ip.com), "
+                          "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n")
             out.write("geo $geo_block_denied {\n    default 0;\n")
             if countries:
                 with gzip.open(database, "rt", encoding="utf-8", newline="") as source:

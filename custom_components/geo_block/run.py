@@ -1,19 +1,69 @@
 """Generate the proxy rules when the user starts the Home Assistant app."""
 
+import csv
+from datetime import UTC, datetime, timedelta
+from http.client import HTTPException
 import json
 from pathlib import Path
+from shutil import copyfileobj
 import sys
+from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+import zlib
 
 from policy import write_policy
+
+
+def download_database(target: Path) -> None:
+    """Get a monthly DB-IP edition, including during a month rollover."""
+    month = datetime.now(UTC).date().replace(day=1)
+    for edition in (month, month - timedelta(days=1)):
+        url = f"https://download.db-ip.com/free/dbip-country-lite-{edition:%Y-%m}.csv.gz"
+        request = Request(url, headers={"User-Agent": "Geo-Block (+https://github.com/TheUncas/ha-geo-block)"})
+        print(f"Downloading {url}", flush=True)
+        try:
+            with urlopen(request, timeout=30) as response, target.open("wb") as output:
+                copyfileobj(response, output)
+            return
+        except HTTPError as err:
+            err.close()
+            if edition != month or err.code not in (404, 410):
+                raise
+
+
+def generate_rules(share: Path, countries: set[str]) -> None:
+    database = share / "dbip-country-lite.csv.gz"
+    rules = share / "geo_block"
+    if not countries or database.exists():
+        write_policy(database, countries, rules)
+        return
+
+    with TemporaryDirectory(dir=share) as temporary:
+        staging = Path(temporary)
+        archive = staging / database.name
+        download_database(archive)
+        # Read through the gzip trailer and build both rules before publishing anything.
+        write_policy(archive, countries, staging)
+        if database.exists():  # A manual copy arrived while the download was running.
+            write_policy(database, countries, rules)
+            return
+        rules.mkdir(exist_ok=True)
+        archive.replace(database)
+        for name in ("server.conf", "http.conf"):
+            (staging / name).replace(rules / name)
 
 
 def main() -> None:
     options = json.loads(Path("/data/options.json").read_text(encoding="utf-8"))
     countries = {code.upper() for code in options["blocked_countries"]}
     try:
-        write_policy(Path("/share/dbip-country-lite.csv.gz"), countries, Path("/share/geo_block"))
-    except (OSError, ValueError, EOFError) as err:
-        sys.exit(f"Could not generate country rules: {err}")
+        generate_rules(Path("/share"), countries)
+    except (OSError, ValueError, EOFError, HTTPException, csv.Error, zlib.error) as err:
+        sys.exit(f"Could not generate country rules: {err}\n"
+                 "For offline setup, save the DB-IP Country Lite CSV gzip at "
+                 "/share/dbip-country-lite.csv.gz and start Geo Block again. "
+                 "https://db-ip.com/db/download/ip-to-country-lite")
     selected = ", ".join(sorted(countries)) or "none"
     print(f"Rules ready for NGINX. Blocked countries: {selected}. Restart the proxy to apply.")
 
