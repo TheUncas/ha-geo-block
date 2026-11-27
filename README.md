@@ -4,7 +4,9 @@
 
 Choose which countries can’t reach your Home Assistant login. Geo Block turns a local IP-to-country database into rules for the NGINX proxy serving your DuckDNS hostname. The same rules cover dashboards, API requests, webhooks, and WebSocket connections.
 
-**[Download Geo Block 1.0.0](https://github.com/TheUncas/ha-geo-block/releases/download/v1.0.0/geo-block-1.0.0.zip)** · [Installation guide](INSTALL.md)
+[![Add Geo Block to your Home Assistant app store](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTheUncas%2Fha-geo-block)
+
+Open the badge, select **Add**, then find **Geo Block** in **Settings → Apps → Install app** and select **Install**. You can also paste `https://github.com/TheUncas/ha-geo-block` into the app store’s **⋮ → Repositories** dialog. [App setup guide](custom_components/geo_block/DOCS.md)
 
 ## What happens at the gate?
 
@@ -16,14 +18,15 @@ Choose which countries can’t reach your Home Assistant login. Geo Block turns 
 
 ## Bring your own block list
 
-Add your two-letter country codes to `configuration.yaml`. For example, this blocks IP addresses mapped to the United States and Germany.
+Save the compressed **DB-IP Country Lite CSV** as `/share/dbip-country-lite.csv.gz`. In **Geo Block → Configuration**, choose the two-letter codes to block. This example blocks the United States and Germany in YAML mode.
 
 ```yaml
-geo_block:
-  blocked_countries: ["US", "DE"]
+blocked_countries: ["US", "DE"]
 ```
 
-You’ll need **Home Assistant Core 2026.11+**, a local **DB-IP Country Lite CSV**, and **NGINX** on your public access route. The guide shows where to put the database, which two files to include in NGINX, and how to test a block from your phone. [Set up Geo Block](INSTALL.md)
+Start Geo Block to generate the rules. It exits when they’re ready. Follow the guide to load them into your DuckDNS hostname’s **NGINX Home Assistant SSL proxy** and test from your phone. [Set up the proxy](custom_components/geo_block/DOCS.md)
+
+Using Home Assistant Container without an app store? The manual Core integration is also available. [Manual installation](INSTALL.md)
 
 ## Coffee for the gatekeeper ☕
 

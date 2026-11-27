@@ -1,0 +1,33 @@
+# Set up Geo Block
+
+Geo Block writes IPv4 and IPv6 country rules for the NGINX proxy serving your Home Assistant site. Requests from a blocked country receive HTTP 403 before Home Assistant handles them. Other requests, including addresses missing from the database, follow the usual login flow.
+
+## Generate your country rules
+
+1. Install **Geo Block** from the Home Assistant app store. [Add the repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTheUncas%2Fha-geo-block)
+2. Download the **CSV** edition of DB-IP Country Lite. Save the compressed file in Home Assistant’s shared folder as `/share/dbip-country-lite.csv.gz`. [IP Geolocation by DB-IP](https://db-ip.com/db/download/ip-to-country-lite)
+3. In **Geo Block → Configuration**, set **Blocked countries** to the two-letter codes you want to block, then save. For example, in YAML mode use `blocked_countries: ["US", "DE"]`. An empty list allows all countries.
+4. Select **Start**, then open **Log**. Wait for **Rules ready for NGINX** and check the country list in that message. The app finishing and showing **Stopped** is expected.
+
+If you previously installed the manual integration, copy its database to the shared folder and transfer its countries into the app before starting it. Remove the `geo_block:` entry from Core’s `configuration.yaml` and restart Core so the app owns the rules. You can keep the existing NGINX includes.
+
+## Activate at your DuckDNS proxy
+
+In **NGINX Home Assistant SSL proxy → Configuration**, keep your existing domain and certificate settings. If you have no custom NGINX includes yet, add these settings.
+
+```yaml
+customize:
+  active: true
+  default: geo_block/server.conf
+  servers: geo_block/http.conf
+```
+
+If you already use custom includes, keep them. Add `include /share/geo_block/http.conf;` to a file loaded by `customize.servers` (the `http` context). Add `include /share/geo_block/server.conf;` to a file loaded by `customize.default` (the Home Assistant HTTPS `server`).
+
+Restart **NGINX Home Assistant SSL proxy** from a local session. From a blocked public IP, opening the DuckDNS URL should return **403**. From an allowed IP, check that you can open the dashboard. Route public IPv4 and IPv6 access through this proxy. Direct Core ports and independent tunnels bypass its rules. [Official NGINX app setup](https://github.com/home-assistant/addons/blob/master/nginx_proxy/DOCS.md)
+
+## Update or remove
+
+After editing the country list or replacing the monthly database, start Geo Block, check its log, then restart NGINX. Existing rules stay in effect until the proxy reloads.
+
+To disable blocking, save an empty country list and apply it the same way. To uninstall, remove the Geo Block includes from NGINX and restart the proxy before deleting the generated files.

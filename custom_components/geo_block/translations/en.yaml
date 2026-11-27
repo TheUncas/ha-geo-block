@@ -1,0 +1,4 @@
+configuration:
+  blocked_countries:
+    name: Blocked countries
+    description: Enter one two-letter country code per item. An empty list allows all countries.
