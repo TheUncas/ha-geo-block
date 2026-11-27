@@ -8,6 +8,8 @@ Choose which countries can reach Home Assistant. Geo Block can host the HTTPS pr
 
 Open the badge, select **Add**, then find **Geo Block** in **Settings → Apps → Install app** and select **Install**. You can also paste `https://github.com/TheUncas/ha-geo-block` into the app store’s **⋮ → Repositories** dialog. [App setup guide](custom_components/geo_block/DOCS.md)
 
+[Guide en français avec exemples — DuckDNS, accès Wi-Fi sur 8123 et journal des IP](custom_components/geo_block/DOCS.md#installation-avec-duckdns)
+
 ## What happens at the gate?
 
 | Incoming client | What the client sees |
