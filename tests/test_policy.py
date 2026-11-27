@@ -58,3 +58,12 @@ class PolicyTest(unittest.TestCase):
         self.database.unlink()
         write_policy(self.database, set(), self.directory)
         self.assertEqual(rules.read_text(), "geo $geo_block_denied {\n    default 0;\n}\n")
+
+    def test_logging_rejects_invalid_or_empty_csv_before_replacing_rules(self):
+        write_policy(self.database, {"DE"}, self.directory, log_connections=True)
+        original = {p: p.read_bytes() for p in self.directory.iterdir()}
+        for data in (b"192.0.2.1,192.0.2.1,XX;\n", b""):
+            self.database.write_bytes(gzip.compress(data))
+            with self.assertRaises(ValueError):
+                write_policy(self.database, set(), self.directory, log_connections=True)
+            self.assertEqual(original, {p: p.read_bytes() for p in self.directory.iterdir()})

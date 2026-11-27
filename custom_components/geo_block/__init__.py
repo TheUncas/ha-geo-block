@@ -18,6 +18,7 @@ CONFIG_SCHEMA = probatio.Schema(
     {
         DOMAIN: {
             probatio.Required("blocked_countries"): [probatio.All(str, str.upper, cv.country)],
+            probatio.Optional("log_connections", default=False): cv.boolean,
             probatio.Optional("database", default="dbip-country-lite.csv.gz"): cv.string,
         }
     },
@@ -31,7 +32,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     database = Path(hass.config.path(options["database"]))
     try:
         await hass.async_add_executor_job(
-            write_policy, database, set(options["blocked_countries"]), Path("/share/geo_block")
+            write_policy, database, set(options["blocked_countries"]), Path("/share/geo_block"),
+            options["log_connections"],
         )
     except (OSError, ValueError, EOFError) as err:
         _LOGGER.error("Could not generate NGINX country rules: %s", err)

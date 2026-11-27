@@ -32,11 +32,11 @@ def download_database(target: Path) -> None:
                 raise
 
 
-def generate_rules(share: Path, countries: set[str]) -> None:
+def generate_rules(share: Path, countries: set[str], log_connections: bool = False) -> None:
     database = share / "dbip-country-lite.csv.gz"
     rules = share / "geo_block"
-    if not countries or database.exists():
-        write_policy(database, countries, rules)
+    if database.exists() or (not countries and not log_connections):
+        write_policy(database, countries, rules, log_connections)
         return
 
     with TemporaryDirectory(dir=share) as temporary:
@@ -44,9 +44,9 @@ def generate_rules(share: Path, countries: set[str]) -> None:
         archive = staging / database.name
         download_database(archive)
         # Read through the gzip trailer and build both rules before publishing anything.
-        write_policy(archive, countries, staging)
+        write_policy(archive, countries, staging, log_connections)
         if database.exists():  # A manual copy arrived while the download was running.
-            write_policy(database, countries, rules)
+            write_policy(database, countries, rules, log_connections)
             return
         rules.mkdir(exist_ok=True)
         archive.replace(database)
@@ -57,8 +57,9 @@ def generate_rules(share: Path, countries: set[str]) -> None:
 def main() -> None:
     options = json.loads(Path("/data/options.json").read_text(encoding="utf-8"))
     countries = {code.upper() for code in options["blocked_countries"]}
+    log_connections = options.get("log_connections", False)
     try:
-        generate_rules(Path("/share"), countries)
+        generate_rules(Path("/share"), countries, log_connections)
     except (OSError, ValueError, EOFError, HTTPException, csv.Error, zlib.error) as err:
         sys.exit(f"Could not generate country rules: {err}\n"
                  "For offline setup, save the DB-IP Country Lite CSV gzip at "
@@ -66,6 +67,8 @@ def main() -> None:
                  "https://db-ip.com/db/download/ip-to-country-lite")
     selected = ", ".join(sorted(countries)) or "none"
     print(f"Rules ready for NGINX. Blocked countries: {selected}. Restart the proxy to apply.")
+    if log_connections:
+        print("After restarting the proxy, see NGINX Home Assistant SSL proxy → Log for client IPs and countries.")
 
 
 if __name__ == "__main__":

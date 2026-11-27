@@ -1,5 +1,5 @@
 name: Geo Block
-version: "1.1.1"
+version: "1.2.0"
 slug: geo_block
 description: Generate country blocking rules for the NGINX proxy serving Home Assistant.
 url: https://github.com/TheUncas/ha-geo-block
@@ -13,6 +13,8 @@ map:
     read_only: false
 options:
   blocked_countries: []
+  log_connections: false
 schema:
   blocked_countries:
     - "match(^[A-Za-z]{2}$)"
+  log_connections: bool?

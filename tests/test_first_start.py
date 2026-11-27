@@ -47,6 +47,18 @@ class FirstStartTest(unittest.TestCase):
             run.generate_rules(self.share, {"FR"})
         self.assertEqual(self.cache.read_bytes(), self.archive)
 
+    def test_logging_with_no_blocked_countries_loads_country_data(self):
+        with patch("run.urlopen", return_value=BytesIO(self.archive)) as fetch:
+            run.generate_rules(self.share, set(), log_connections=True)
+            fetch.assert_called_once()
+        self.assertIn("192.0.2.0/24 FR;", self.rules.read_text())
+        self.assertNotIn("FR 1;", self.rules.read_text())
+        with patch("run.urlopen") as fetch:
+            run.generate_rules(self.share, set(), log_connections=False)
+            fetch.assert_not_called()
+        self.assertNotIn("access_log", self.rules.read_text())
+        self.assertNotIn("loggable", (self.rules.parent / "server.conf").read_text())
+
     def test_month_rollover_and_user_agent(self):
         missing = HTTPError("url", 404, "Not found", {}, None)
         with patch("run.datetime") as clock, patch("run.urlopen", side_effect=[missing, BytesIO(self.archive)]) as fetch:

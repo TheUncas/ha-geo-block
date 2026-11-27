@@ -2,3 +2,6 @@ configuration:
   blocked_countries:
     name: Blocked countries
     description: Enter one two-letter country code per item. An empty list allows all countries.
+  log_connections:
+    name: Log connections
+    description: Show the client IP, country, country-rule decision and HTTP status for each completed request in the NGINX app log.

@@ -18,13 +18,15 @@ Open the badge, select **Add**, then find **Geo Block** in **Settings → Apps �
 
 ## Bring your own block list
 
-In **Geo Block → Configuration**, choose the two-letter codes to block. The first time you start the app with countries selected, it downloads the **DB-IP Country Lite CSV** if the database is missing. Later starts use the saved copy offline. This example blocks the United States and Germany in YAML mode.
+In **Geo Block → Configuration**, choose the two-letter codes to block. When you start the app with blocking or connection logging enabled, it downloads the **DB-IP Country Lite CSV** if the database is missing. Later starts use the saved copy offline. This example blocks the United States and Germany in YAML mode.
 
 ```yaml
 blocked_countries: ["US", "DE"]
 ```
 
 Start Geo Block to generate the rules. It exits when they’re ready. Follow the guide to load them into your DuckDNS hostname’s **NGINX Home Assistant SSL proxy** and test from your phone. [Set up the proxy](custom_components/geo_block/DOCS.md)
+
+To see who connects, enable **Log connections**, start Geo Block, and restart NGINX. Open **NGINX Home Assistant SSL proxy → Log** for the client IP, country, decision, and HTTP status of each completed request. [Read the connection log](custom_components/geo_block/DOCS.md#see-who-connected)
 
 The country data comes from [DB-IP](https://db-ip.com) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
