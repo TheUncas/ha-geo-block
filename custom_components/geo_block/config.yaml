@@ -1,5 +1,5 @@
 name: Geo Block
-version: "1.4.0"
+version: "1.5.0"
 slug: geo_block
 description: Protect Home Assistant with a built-in HTTPS proxy or generate rules for your existing NGINX.
 url: https://github.com/TheUncas/ha-geo-block
@@ -12,6 +12,7 @@ hassio_api: true
 supervisor_api_tcp: false
 ports:
   443/tcp: null
+  8123/tcp: null
 map:
   - type: share
     read_only: false
@@ -20,6 +21,7 @@ map:
 options:
   allowed_countries: []
   blocked_countries: []
+  allowed_lan_networks: []
   log_connections: false
   proxy_mode: external
   domain: ""
@@ -32,6 +34,8 @@ schema:
     - "match(^[A-Za-z]{2}$)?"
   blocked_countries:
     - "match(^[A-Za-z]{2}$)?"
+  allowed_lan_networks:
+    - "str?"
   log_connections: bool?
   proxy_mode: list(external|built_in)?
   domain: str?

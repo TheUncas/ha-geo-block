@@ -3,6 +3,7 @@
 from contextlib import closing
 from hashlib import sha256
 from http.client import HTTPConnection, HTTPException
+from ipaddress import ip_network
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,8 @@ import re
 import signal
 import socket
 import subprocess
+
+from tcp_log import tcp_listeners
 
 
 def resolve_core_endpoint(options: dict) -> tuple[int, bool]:
@@ -58,6 +61,26 @@ def certificate_paths(options: dict) -> tuple[Path, Path]:
     return paths[0], paths[1]
 
 
+def lan_networks(options: dict) -> list[str]:
+    entries = options.get("allowed_lan_networks", [])
+    if not isinstance(entries, list):
+        raise ValueError("allowed_lan_networks must be a list of local CIDR networks")
+    private = [ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")]
+    networks = []
+    for entry in entries:
+        if not isinstance(entry, str) or not re.fullmatch(r"[0-9A-Fa-f:.]+/[0-9]+", entry):
+            raise ValueError("allowed_lan_networks requires explicit IPv4 or IPv6 CIDR prefixes")
+        try:
+            network = ip_network(entry)
+        except ValueError as err:
+            raise ValueError(f"Invalid CIDR in allowed_lan_networks: {entry}") from err
+        if not any(network.version == block.version and network.subnet_of(block) for block in private):
+            raise ValueError(f"allowed_lan_networks requires an RFC 1918 or IPv6 ULA network: {entry}")
+        if str(network) not in networks:
+            networks.append(str(network))
+    return networks
+
+
 def render_proxy_config(options: dict, core_port: int, use_ssl_backend: bool) -> str:
     domain = options.get("domain", "")
     if not isinstance(domain, str) or len(domain) > 253 or not all(
@@ -67,7 +90,9 @@ def render_proxy_config(options: dict, core_port: int, use_ssl_backend: bool) ->
         raise ValueError("Set domain to the public DNS hostname only (for example, example.duckdns.org)")
     domain = domain.lower()
     cert, key = certificate_paths(options)
-    access_log = "/dev/stdout geo_block_request" if options.get("log_connections") else "off"
+    networks = lan_networks(options)
+    logging = options.get("log_connections", False)
+    stream, public_listen, lan_listen = tcp_listeners(logging, bool(networks))
     scheme = "https" if use_ssl_backend else "http"
     upstream_tls = f"""
             proxy_ssl_server_name on;
@@ -75,27 +100,18 @@ def render_proxy_config(options: dict, core_port: int, use_ssl_backend: bool) ->
             proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
             proxy_ssl_verify on;
             proxy_ssl_verify_depth 4;""" if use_ssl_backend else ""
-    return f"""daemon off;
-worker_processes auto;
-pid /run/nginx.pid;
-error_log stderr;
-events {{}}
-http {{
-    include /share/geo_block/http.conf;
-    map $http_upgrade $geo_block_connection {{
-        default upgrade;
-        ''      close;
-    }}
-    server {{
-        listen 443 ssl;
-        listen [::]:443 ssl;
+
+    def server(listen: str, guard: str, log_format: str) -> str:
+        access_log = f"/dev/stdout {log_format}" if logging else "off"
+        return f"""    server {{
+        {listen}
         http2 on;
         server_name {domain};
         ssl_certificate {cert.as_posix()};
         ssl_certificate_key {key.as_posix()};
         ssl_protocols TLSv1.2 TLSv1.3;
         access_log {access_log};
-        include /share/geo_block/server.conf;
+        {guard}
         if ($http_host !~* "^{domain.replace('.', '[.]')}(:[0-9]+)?$") {{ return 421; }}
         client_max_body_size 0;
         location / {{
@@ -116,7 +132,37 @@ http {{
             proxy_send_timeout 1d;
         }}
     }}
-}}
+"""
+
+    servers = server(public_listen, "include /share/geo_block/server.conf;", "geo_block_request")
+    lan_rules = ""
+    if networks:
+        ranges = "".join(f"        {network} allowed;\n" for network in networks)
+        lan_rules = f"""    geo $geo_block_lan_decision {{
+        default blocked;
+{ranges}    }}
+"""
+        if logging:
+            lan_rules += """    map $geo_block_lan_decision $geo_block_lan_country {
+        default unknown;
+        allowed local;
+    }
+    log_format geo_block_lan_request '$time_iso8601 geo_block ip=$remote_addr country=$geo_block_lan_country '
+                                     'decision=$geo_block_lan_decision status=$status listener=lan';
+"""
+        servers += server(lan_listen, "if ($geo_block_lan_decision = blocked) { return 403; }", "geo_block_lan_request")
+    return f"""{stream}daemon off;
+worker_processes auto;
+pid /run/nginx.pid;
+error_log stderr;
+events {{}}
+http {{
+    include /share/geo_block/http.conf;
+    map $http_upgrade $geo_block_connection {{
+        default upgrade;
+        ''      close;
+    }}
+{lan_rules}{servers}}}
 """
 
 

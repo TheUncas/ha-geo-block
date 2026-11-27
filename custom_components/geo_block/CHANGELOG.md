@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+The built-in proxy can serve a separate HTTPS LAN port for explicit private networks. The public listener continues applying country rules. With **Log connections** enabled, the app shows each accepted TCP peer immediately, including connections that close before HTTP, and the access decision for completed requests. The Documentation tab explains how to keep port 8123 for local clients.
+
 ## 1.4.0
 
 Choose **built_in** to serve your Home Assistant HTTPS site from Geo Block. It discovers Core's HTTP or HTTPS endpoint, loads your DuckDNS certificate, and applies your existing country rules to dashboard, API and WebSocket requests. The app reloads renewed certificates and can show country decisions in its own log. Choose an HTTPS host port and follow the one-time proxy trust and router setup in the Documentation tab. Existing installations keep **external** mode.

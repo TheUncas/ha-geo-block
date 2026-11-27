@@ -40,13 +40,15 @@ class StoreTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((Path(app["location"]) / "Dockerfile").is_file())
         validate = AppOptions(runtime, app["schema"], app["name"], slug, resolve_secrets=False)
         self.assertEqual(validate(app["options"]), {
-            "allowed_countries": [], "blocked_countries": [], "log_connections": False,
+            "allowed_countries": [], "blocked_countries": [], "allowed_lan_networks": [], "log_connections": False,
             "proxy_mode": "external", "domain": "", "core_port": 0, "use_ssl_backend": True,
             "certfile": "fullchain.pem", "keyfile": "privkey.pem",
         })
         self.assertIsNone(app["ports"]["443/tcp"])
+        self.assertIsNone(app["ports"]["8123/tcp"])
         self.assertFalse(app["supervisor_api_tcp"])
-        bundled = {**app["options"], "proxy_mode": "built_in", "domain": "ha.example.test"}
+        bundled = {**app["options"], "proxy_mode": "built_in", "domain": "ha.example.test",
+                   "allowed_lan_networks": ["10.23.45.0/24", "fd24:5678::/64"]}
         self.assertEqual(validate(bundled), bundled)
         for invalid in ({"proxy_mode": "unknown"}, {"core_port": -1}, {"core_port": 65536}):
             with self.assertRaises(vol.Invalid):

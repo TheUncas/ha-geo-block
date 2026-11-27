@@ -30,7 +30,9 @@ If you use DuckDNS and want one app to enforce these rules, choose **built_in**,
 
 Already using NGINX with Geo Block? **external** remains the default. Generate the rules and reload your proxy as before. [Use an existing proxy](custom_components/geo_block/DOCS.md#activate-at-your-duckdns-proxy)
 
-To see who connects, enable **Log connections** and apply the change. In built-in mode, **Geo Block → Log** shows the client IP, country, decision and status of each completed request. [Read the connection log](custom_components/geo_block/DOCS.md#see-who-connected)
+Want to keep using port **8123** on Wi-Fi while restricting your public URL by country? The built-in proxy can serve a separate LAN port for the private networks you choose. [Set up the LAN listener](custom_components/geo_block/DOCS.md#keep-lan-clients-on-port-8123)
+
+Enable **Log connections** and restart Geo Block to see each peer IP as it connects to the built-in proxy. The log also shows the country or LAN classification, decision and HTTP status when a request finishes. [Read the connection log](custom_components/geo_block/DOCS.md#see-who-connected)
 
 The country data comes from [DB-IP](https://db-ip.com) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

@@ -8,7 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def main():
-    origin = "https://geo.example.test"
+    origin = os.environ.get("GEO_TEST_ORIGIN", "https://geo.example.test")
     database = Path.home() / ".pki" / "nssdb"
     database.mkdir(parents=True, exist_ok=True)
     store = ["-d", f"sql:{database}"]
@@ -31,7 +31,7 @@ def main():
               return hass?.connected && hass.user && hass.states;
             }""")
             assert page.evaluate("performance.getEntriesByType('navigation')[0].nextHopProtocol") == "h2"
-            print("Chromium signed in, rendered the Lovelace dashboard over HTTP/2, and connected to Core.")
+            print(f"Chromium signed in at {origin}, rendered the Lovelace dashboard over HTTP/2, and connected to Core.")
 
 
 if __name__ == "__main__":

@@ -5,9 +5,12 @@ configuration:
   blocked_countries:
     name: Blocked countries
     description: Always block these two-letter country codes, even if they are also in Allowed countries.
+  allowed_lan_networks:
+    name: Allowed LAN networks
+    description: Private IPv4 or IPv6 ULA networks in CIDR notation allowed on the separate built-in LAN port (8123/tcp). An empty list disables that listener.
   log_connections:
     name: Log connections
-    description: Log the IP, country, decision and HTTP status for each completed request in the app running the proxy.
+    description: Show the peer IP as soon as TCP connects to the built-in proxy and log each completed HTTP request with its country or LAN classification, decision and status.
   proxy_mode:
     name: Proxy mode
     description: Choose built_in to serve HTTPS here. Choose external to generate rules for an existing NGINX.
@@ -27,4 +30,5 @@ configuration:
     name: Use HTTPS with a manual Core port
     description: Enable when Core serves HTTPS on the port you entered. Automatic detection reads this setting from Supervisor.
 network:
-  443/tcp: HTTPS port for the built-in proxy. Assign an available host port when using built_in mode.
+  443/tcp: Public HTTPS port. Forward Internet traffic here for country filtering.
+  8123/tcp: Local HTTPS port, restricted to Allowed LAN networks. Assign a free host port for LAN access.

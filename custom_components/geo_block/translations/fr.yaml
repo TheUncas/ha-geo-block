@@ -1,0 +1,34 @@
+configuration:
+  allowed_countries:
+    name: Pays autorisés
+    description: Renseignez les codes pays à autoriser sur le port public. Une liste vide applique uniquement les pays bloqués.
+  blocked_countries:
+    name: Pays bloqués
+    description: Ces codes pays à deux lettres sont toujours bloqués sur le port public.
+  allowed_lan_networks:
+    name: Réseaux locaux autorisés
+    description: Réseaux IPv4 privés ou IPv6 ULA au format CIDR autorisés sur le port local du proxy intégré (8123/tcp). Une liste vide désactive ce port.
+  log_connections:
+    name: Journaliser les connexions
+    description: Affiche l’IP dès la connexion TCP au proxy intégré et le résultat de chaque requête HTTP terminée.
+  proxy_mode:
+    name: Mode du proxy
+    description: Choisissez built_in pour utiliser le proxy intégré ou external pour générer les règles d’un NGINX existant.
+  domain:
+    name: Nom d’hôte public
+    description: Nom DNS couvert par votre certificat, sans protocole, port ni chemin.
+  certfile:
+    name: Fichier du certificat
+    description: Chemin de la chaîne de certificats dans le dossier SSL de Home Assistant.
+  keyfile:
+    name: Fichier de la clé privée
+    description: Chemin de la clé correspondant au certificat dans le dossier SSL de Home Assistant.
+  core_port:
+    name: Port de Home Assistant Core
+    description: Laissez 0 pour détecter automatiquement le port et le protocole de Core.
+  use_ssl_backend:
+    name: Utiliser HTTPS avec un port Core manuel
+    description: Activez cette option si Core utilise HTTPS sur le port saisi manuellement.
+network:
+  443/tcp: Port HTTPS public. Dirigez les connexions Internet vers ce port pour appliquer les règles par pays.
+  8123/tcp: Port HTTPS local réservé aux réseaux locaux autorisés. Choisissez un port libre sur la machine.

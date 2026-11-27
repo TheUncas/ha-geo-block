@@ -112,14 +112,14 @@ class SocketDiscoveryTest(unittest.TestCase):
 def make_certificate(root, stem):
     cert, key = root / f"{stem}.pem", root / f"{stem}.key"
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-                    "-subj", "/CN=home.test", "-addext", "subjectAltName=DNS:home.test,IP:127.0.0.1",
+                    "-subj", "/CN=home.test", "-addext", "subjectAltName=DNS:home.test,IP:127.0.0.1,IP:::1",
                     "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
     return cert, key
 
 
 @unittest.skipUnless(sys.platform == "linux" and shutil.which("nginx") and shutil.which("openssl"),
                      "Requires Linux, NGINX and the OpenSSL CLI")
-class BuiltinProxyTest(unittest.TestCase):
+class BuiltinProxyFixture(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.cert, self.key = make_certificate(self.root, "original")
@@ -130,25 +130,32 @@ class BuiltinProxyTest(unittest.TestCase):
         write_policy(database, {"FR"}, self.root / "rules")
         self.trusted = ssl.create_default_context(cafile=self.cert)
 
-    def start_proxy(self, backend_port):
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            self.port = probe.getsockname()[1]
-        config = proxy.render_proxy_config({"domain": "home.test"}, backend_port, True)
-        # Production config uses the Supervisor DNS, SSL/share mounts and internal port 443.
+    def start_proxy(self, backend_port, *, options=None, substitutions=()):
+        with socket.socket() as public, socket.socket() as lan:
+            public.bind(("127.0.0.1", 0))
+            lan.bind(("127.0.0.1", 0))
+            self.port = public.getsockname()[1]
+            self.lan_port = lan.getsockname()[1]
+        config = proxy.render_proxy_config({"domain": "home.test", **(options or {})}, backend_port, True)
+        # Substitute the container's production addresses and mount points.
         for original, fixture in (
-            ("listen 443 ssl", f"listen 127.0.0.1:{self.port} ssl"),
-            ("listen [::]:443 ssl", f"listen [::1]:{self.port} ssl"),
+            ("listen 443", f"listen 127.0.0.1:{self.port}"),
+            ("listen [::]:443", f"listen [::1]:{self.port}"),
+            ("listen 8123", f"listen 127.0.0.1:{self.lan_port}"),
+            ("listen [::]:8123", f"listen [::1]:{self.lan_port}"),
+            ("/run/geo-block-public.sock", str(self.root / "public.sock")),
+            ("/run/geo-block-lan.sock", str(self.root / "lan.sock")),
             ("homeassistant.local.hass.io:", "127.0.0.1:"),
             ("/ssl/fullchain.pem", str(self.cert)), ("/ssl/privkey.pem", str(self.key)),
             ("/etc/ssl/certs/ca-certificates.crt", str(self.cert)),
             ("/share/geo_block/", str(self.root / "rules") + "/"),
             ("/run/nginx.pid", str(self.root / "nginx.pid")),
+            *substitutions,
         ):
             config = config.replace(original, fixture)
         conf = self.root / "nginx.conf"
         conf.write_text(config)
-        log = self.enterContext((self.root / "app.log").open("w+"))
+        log = self.enterContext((self.root / "app.log").open("a"))
         command = ["nginx", "-p", str(self.root), "-c", str(conf)]
         runner = ("import sys; from pathlib import Path; from proxy import serve_nginx; "
                   "sys.exit(serve_nginx(sys.argv[3:], (Path(sys.argv[1]), Path(sys.argv[2])), 0.1))")
@@ -167,11 +174,12 @@ class BuiltinProxyTest(unittest.TestCase):
                 time.sleep(0.05)
         self.fail((self.root / "app.log").read_text())
 
-    def client(self, source="127.0.0.1"):
-        return self.enterContext(closing(HTTPSConnection("127.0.0.1", self.port, context=self.trusted,
+    def client(self, source="127.0.0.1", port=None):
+        target = "::1" if ":" in source else "127.0.0.1"
+        return self.enterContext(closing(HTTPSConnection(target, port or self.port, context=self.trusted,
                                                         timeout=3, source_address=(source, 0))))
 
-    def start_backend(self, handler, cert, key):
+    def start_backend(self, handler, cert, key, **proxy_options):
         backend = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         self.addCleanup(backend.server_close)
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -181,9 +189,11 @@ class BuiltinProxyTest(unittest.TestCase):
         backend.socket = tls.wrap_socket(backend.socket, server_side=True)
         threading.Thread(target=backend.serve_forever, daemon=True).start()
         self.addCleanup(backend.shutdown)
-        self.start_proxy(backend.server_port)
+        self.start_proxy(backend.server_port, **proxy_options)
         return names
 
+
+class BuiltinProxyTest(BuiltinProxyFixture):
     def test_untrusted_core_certificate_returns_502(self):
         cert, key = make_certificate(self.root, "untrusted")
         names = self.start_backend(BaseHTTPRequestHandler, cert, key)
@@ -298,7 +308,14 @@ class BuiltinProxyTest(unittest.TestCase):
             self.assertEqual(response.read(), str(len(payload)).encode())
 
     def test_certificate_renewal_waits_for_matching_key(self):
-        self.start_proxy(8123)
+        self.check_certificate_renewal(log_connections=False)
+
+    def test_certificate_renewal_with_tcp_logging(self):
+        self.check_certificate_renewal(log_connections=True)
+
+    def check_certificate_renewal(self, log_connections):
+        write_policy(self.root / "countries.csv.gz", {"FR"}, self.root / "rules", log_connections=log_connections)
+        self.start_proxy(8123, options={"log_connections": log_connections})
         new_cert, new_key = make_certificate(self.root, "renewed")
         old_der = ssl.PEM_cert_to_DER_cert(self.cert.read_text())
         new_der = ssl.PEM_cert_to_DER_cert(new_cert.read_text())
@@ -321,3 +338,8 @@ class BuiltinProxyTest(unittest.TestCase):
         while active_cert() != new_der:
             self.assertLess(time.monotonic(), deadline, (self.root / "app.log").read_text())
             time.sleep(0.05)
+        blocked = self.client("127.0.0.2")
+        blocked.request("GET", "/", headers={"Host": "home.test"})
+        with blocked.getresponse() as response:
+            self.assertEqual(response.status, 403)
+        self.assertEqual("client 127.0.0.2:" in (self.root / "app.log").read_text(), log_connections)

@@ -138,4 +138,8 @@ http {{
                                 client.close()
             finally:
                 nginx.terminate()
-                nginx.wait(timeout=5)
+                try:
+                    nginx.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    nginx.kill()
+                    nginx.wait(timeout=5)

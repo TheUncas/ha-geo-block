@@ -64,6 +64,8 @@ def main() -> None:
     mode = options.get("proxy_mode", "external")
     if mode not in ("external", "built_in"):
         sys.exit("proxy_mode must be external or built_in")
+    if options.get("allowed_lan_networks") and mode != "built_in":
+        sys.exit("Allowed LAN networks require built_in mode and the separate LAN port.")
     countries = {code.upper() for code in options.get("blocked_countries", [])}
     allowed = {code.upper() for code in options.get("allowed_countries", [])}
     log_connections = options.get("log_connections", False)
@@ -79,6 +81,10 @@ def main() -> None:
         print("Only allowed countries: " + (", ".join(sorted(allowed - countries)) or "none (all are blocked)"))
     if mode == "built_in":
         print(f"Country rules ready. Blocked countries: {selected}.", flush=True)
+        if log_connections:
+            print("Connection logging enabled. This log shows each TCP peer at acceptance and each completed HTTP request.", flush=True)
+        else:
+            print("Connection logging disabled. Enable Log connections to see client IPs.", flush=True)
         try:
             sys.exit(start_proxy(options))
         except (OSError, ValueError, CalledProcessError) as err:
